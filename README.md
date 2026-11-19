@@ -1,10 +1,10 @@
-# JobRadar · Stage 2
+# JobRadar · Stage 3
 
-The complete, runnable UI foundation for the private Ahmed/Fatma career workspace.
+Private Ahmed/Fatma career workspace with real magic-link authentication and onboarding.
 
 ## Run this stage
 
-This version uses no credentials and contains no actual CV, account or job data. Do not enter private information yet. Authentication and live data are connected in subsequent stages.
+Install only the new migration `supabase/migrations/003_jobradar_auth.sql` in Supabase SQL Editor. Disable public signups and anonymous sign-in, keep email login enabled, configure custom SMTP, and paste `supabase/templates/magic-link.html` into the Magic Link email template. Copy .env.example to .env.local only if it does not exist; configure the Supabase URL, publishable key, server secret key and APP_URL (the private HTTPS Codespaces preview origin). Add APP_URL/auth/confirm to the allowed redirect URLs in Supabase, and set Site URL to APP_URL. Run `npm run provision:users` before requesting sign-in links. Never commit .env.local.
 
 Requirements: Node.js 22 or newer. GitHub Codespaces needs no laptop installation.
 
@@ -51,4 +51,4 @@ npm run start -- --hostname 0.0.0.0
 
 ## Important security boundary
 
-Preview mode is not authentication. Do not deploy this stage as a real data-connected service. No secrets are needed or included. Stage 3 adds server session checks, allowlist verification and magic-link login. Stage 1's schema must already be installed before those features use the database.
+Stage 3 enforces server session and live database membership checks. Stage 1's schema must already be installed. CV and AI screens remain feature previews until their respective stages. Keep the Codespaces port private. Run npm run test:http after building; tests deliberately use no live credentials. Verify actual email delivery, onboarding persistence and logout in your own Supabase project.

@@ -1,2 +1,3 @@
 import { Dashboard } from "@/components/dashboard";
-export default function HomePage() { return <Dashboard/>; }
+import { requireMember } from "@/lib/auth/session";
+export default async function HomePage() { const member = await requireMember(); return <Dashboard displayName={member.displayName}/>; }

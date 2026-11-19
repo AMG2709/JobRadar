@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Compass, ExternalLink, Globe2, MapPin, BriefcaseBusiness } from "lucide-react";
 import { EmptyState, PageHeader, PreviewNotice, LinkButton } from "@/components/ui";
+import { requireMember } from "@/lib/auth/session";
 export const metadata: Metadata = { title: "Suggested jobs" };
 
 const markets = [
@@ -10,7 +11,8 @@ const markets = [
   { name: "Europe & remote", label: "Check visa and location eligibility", query: "telecom network automation jobs Europe remote Egypt", icon: BriefcaseBusiness },
 ];
 
-export default function SuggestedPage() {
+export default async function SuggestedPage() {
+  await requireMember();
   return <><PageHeader eyebrow="DISCOVER OPPORTUNITIES" title="Suggested jobs" description="Start with your highest-priority markets and verify each posting."/>
     <PreviewNotice>Live automated suggestions are not enabled. These external searches are real starting points, not verified vacancies or AI-generated recommendations.</PreviewNotice>
     <div className="market-grid">{markets.map(market => <a href={`https://www.google.com/search?q=${encodeURIComponent(market.query)}`} key={market.name} target="_blank" rel="noopener noreferrer" className="market-card"><span className="action-icon"><market.icon size={23}/></span><div><h2>{market.name}</h2><p>{market.label}</p></div><ExternalLink size={16}/></a>)}</div>

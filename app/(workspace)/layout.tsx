@@ -1,4 +1,6 @@
 import { AppShell } from "@/components/app-shell";
-export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+import { requireMember } from "@/lib/auth/session";
+export default async function WorkspaceLayout({ children }: { children: React.ReactNode }) {
+  const member = await requireMember();
+  return <AppShell displayName={member.displayName}>{children}</AppShell>;
 }

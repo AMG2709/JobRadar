@@ -11,7 +11,7 @@ await once(probe, 'listening');
 const port = probe.address().port;
 await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()));
 const base = `http://127.0.0.1:${port}`;
-const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } });
+const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', APP_URL: base, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '', SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '' } });
 let logs = '';
 let launchError;
 child.on('error', error => { launchError = error; });
@@ -22,7 +22,7 @@ async function ready() {
   for (let i = 0; i < 60; i++) {
     if (launchError) throw launchError;
     if (child.exitCode !== null) throw new Error(`Production server exited early. Run npm run build first.\n${logs}`);
-    try { const response = await fetch(base, { signal: AbortSignal.timeout(1000) }); if (response.ok) return; } catch { /* Server is still booting. */ }
+    try { const response = await fetch(base + '/login', { signal: AbortSignal.timeout(1000) }); if (response.ok) return; } catch { /* Server is still booting. */ }
     await delay(250);
   }
   throw new Error(`Production server did not start.\n${logs}`);
@@ -30,7 +30,16 @@ async function ready() {
 
 try {
   await ready();
-  for (const path of ['/', '/jobs', '/assistant', '/cvs', '/suggested', '/settings']) {
+  for (const path of ['/', '/jobs', '/assistant', '/cvs', '/suggested', '/settings', '/onboarding']) {
+    const response = await fetch(base + path, { redirect: 'manual' });
+    if (response.status === 307) assert.match(response.headers.get('location') ?? '', /\/login$/);
+    else {
+      assert.equal(response.status, 200);
+      assert.match(await response.text(), /NEXT_REDIRECT[^<]*\/login/);
+    }
+    console.log(`PASS ${path}: anonymous visitor blocked`);
+  }
+  for (const path of ['/login', '/auth/confirm']) {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('x-frame-options'), 'DENY');
@@ -47,6 +56,14 @@ try {
     assert.match(html, /JobRadar/);
     console.log(`PASS ${path}: HTML, CSP, nonce, privacy headers`);
   }
+  for (const path of ['/api/auth/login', '/api/auth/confirm', '/api/auth/logout', '/api/onboarding']) {
+    const response = await fetch(base + path, { method: 'POST', redirect: 'manual', headers: { origin: 'https://outside.example', 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=outside@example.invalid' });
+    assert.equal(response.status, 403, path);
+    console.log(`PASS ${path}: cross-origin POST blocked`);
+  }
+  const unavailable = await fetch(base + '/api/auth/login', { method: 'POST', redirect: 'manual', headers: { origin: base, 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=outside@example.invalid' });
+  assert.equal(unavailable.status, 303);
+  assert.match(unavailable.headers.get('location') ?? '', /status=unavailable/);
   const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
   assert.equal(manifest.display, 'standalone');
   for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).status, 200);

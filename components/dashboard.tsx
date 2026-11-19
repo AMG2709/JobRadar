@@ -24,9 +24,9 @@ const actions = [
   { href: "/assistant", icon: Sparkles, label: "Work with your AI", description: "Get clear, evidence-based guidance.", step: "03" },
 ];
 
-export function Dashboard() {
+export function Dashboard({ displayName }: { displayName: string }) {
   return <>
-    <div className="page-heading dashboard-heading"><div><p className="eyebrow">YOUR CAREER WORKSPACE</p><h1>Overview<span className="heading-dot">.</span></h1><p className="page-description">Stay focused on the opportunities that matter.</p></div><LinkButton href="/suggested" variant="secondary"><Compass size={18}/> Explore jobs</LinkButton></div>
+    <div className="page-heading dashboard-heading"><div><p className="eyebrow">YOUR CAREER WORKSPACE</p><h1>Welcome, {displayName}<span className="heading-dot">.</span></h1><p className="page-description">Stay focused on the opportunities that matter.</p></div><LinkButton href="/suggested" variant="secondary"><Compass size={18}/> Explore jobs</LinkButton></div>
     <motion.section className="hero" initial={{ opacity: 0, scale: .99 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: .35 }}>
       <RadarArt/><div className="hero-content"><div className="hero-pill"><Sparkles size={14}/> YOUR INTELLIGENT JOB SEARCH</div><h2>Make your next<br/>move <span>count.</span></h2><p>A focused workspace for telecom careers. Find the right roles, assess your fit, and stay in control of every application.</p><Link href="/assistant" className="hero-button"><Sparkles size={18}/> Meet your assistant <ArrowRight size={17}/></Link></div>
       <div className="hero-corner"><span className="online-dot"/>  EGYPT FIRST <Globe2 size={14}/></div>
