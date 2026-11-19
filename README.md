@@ -1,4 +1,9 @@
-# JobRadar · Stage 6
+# JobRadar · Stage 7
+
+## Stage 7: reviewed PDF tailoring (Codespaces / Python-enabled server)
+
+Install the private local PDF engine with `python3 -m venv .venv-pdf`, then `.venv-pdf/bin/pip install -r requirements-pdf.txt`. Start with `PDF_PYTHON="$PWD/.venv-pdf/bin/python" NODE_OPTIONS=--dns-result-order=ipv4first npm run dev`.
+No SQL migration or new API keys. Run ATS review or Analyze fit and Create application kit, select individual edits, confirm accuracy, generate a preview and download a separate PDF. The original stays unchanged. The PDF engine never sends the original file to an AI provider; only the existing approved excerpt is used for AI suggestions. The engine rejects ambiguous lines, unsupported fonts, overflow, text-order changes and visual changes outside the selected area. Some PDFs or edits cannot be edited safely; use the editable source document for those. This engine needs Python on the server and is not yet configured for serverless hosting. `python scripts/test-tailor-pdf.py` checks a synthetic document.
 
 ## Stage 6: live job discovery
 

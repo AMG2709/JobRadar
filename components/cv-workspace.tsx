@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import { FileText, UploadCloud, ShieldCheck, Download, Trash2, Sparkles, Check, AlertTriangle, LoaderCircle } from "lucide-react";
 import { EmptyState, ScoreRing } from "./ui";
+import { TailoredPdf } from "./tailored-pdf";
 import { CV_BUCKET, MAX_PDF, cvLines, looksSensitive, type CvItem } from "@/lib/cv-schema";
 
 type ApiResponse={ok?:boolean; error?:string; retryAfter?:number; id?:string; path?:string; token?:string; url?:string; cached?:boolean};
@@ -107,6 +108,7 @@ function CvDetail({cv,displayName,configured}:{cv:CvItem;displayName:string;conf
           <h4>Missing keywords</h4><p>Gaps only. Never add an unsupported skill.</p><div className="cv-keywords">{cv.review.missing_keywords.length?cv.review.missing_keywords.map((word,i)=><span key={i}>{word}</span>):<p>No specific gaps identified in the excerpt.</p>}</div>
           {(["section_issues","wording_issues"] as const).map(key=><div key={key}><h4>{key==="section_issues"?"Section issues":"Wording issues"}</h4>{cv.review![key].length?cv.review![key].map((issue,i)=><div key={i} className="cv-issue"><span className="small-badge">Line {issue.line}</span><p>{issue.issue}</p></div>):<p>No issues flagged.</p>}</div>)}
           <h4>Prioritized text edits</h4><p>Verify every suggestion against your real experience before making changes.</p>{cv.review.prioritized_edits.length?cv.review.prioritized_edits.map((edit,i)=><div key={i} className="cv-edit"><span className="small-badge">{edit.priority} · Line {edit.line}</span><p><strong>Replace this exact line</strong></p><blockquote>{edit.original}</blockquote><p><strong>With this line</strong></p><blockquote>{edit.replacement}</blockquote><p>{edit.reason}</p></div>):<p>No supported text edits proposed.</p>}</div>}
+          {cv.review&&cv.ai_approved_at&&!dirty&&<TailoredPdf key={cv.id+cv.review.created_at} cvId={cv.id} edits={cv.review.prioritized_edits}/>}
         </div>
       </>}
       {!!busy&&<p role="status" className="cv-message"><LoaderCircle className="spin" size={16}/> Working…</p>}{notice&&<p role="status" className="cv-message">{notice}</p>}{error&&<p role="alert" className="cv-error">{error}</p>}
