@@ -8,7 +8,7 @@ export async function proxy(request: NextRequest) {
   const csp = [
     "default-src 'self'", `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${dev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src 'self' data: blob:",
-    `connect-src 'self'${dev ? " ws: wss:" : ""}`,
+    `connect-src 'self'${publicSupabaseConfig()?.url ? " " + publicSupabaseConfig()?.url : ""}${dev ? " ws: wss:" : ""}`,
     "worker-src 'self'", "manifest-src 'self'", "object-src 'none'", "base-uri 'self'",
     "form-action 'self'", "frame-ancestors 'none'"
   ].join("; ");

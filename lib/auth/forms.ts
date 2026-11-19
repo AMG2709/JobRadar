@@ -5,7 +5,16 @@ import { appOrigin } from "@/lib/supabase/config";
 // Canonical origin only; never trust a user-supplied redirect/forwarded host.
 export function sameOrigin(request: NextRequest) {
   const origin = appOrigin();
-  return Boolean(origin && (request.headers.get("origin") === origin || (process.env.CODESPACES === "true" && origin === `https://${process.env.CODESPACE_NAME}-3000.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` && request.headers.get("origin") === "https://localhost:3000" && request.headers.get("sec-fetch-site") === "same-origin")));
+  const received = request.headers.get("origin");
+  if (!origin) return false;
+  if (received === origin) return true;
+  // Codespaces rewrites the browser's Origin to its local forwarded port.
+  // Require trusted browser Fetch Metadata and the exact configured codespace.
+  return process.env.CODESPACES === "true" &&
+    Boolean(process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) &&
+    origin === `https://${process.env.CODESPACE_NAME}-3000.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` &&
+    received === "https://localhost:3000" &&
+    request.headers.get("sec-fetch-site") === "same-origin";
 }
 
 export function postRedirect(path: string, request: NextRequest) {

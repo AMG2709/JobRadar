@@ -1,6 +1,29 @@
-# JobRadar · Stage 3
+# JobRadar · Stage 4
 
-Private Ahmed/Fatma career workspace with real magic-link authentication and onboarding.
+Private Ahmed/Fatma career workspace with magic-link authentication, onboarding, private CV upload and an evidence-based ATS review.
+
+## Upgrade from Stage 3
+
+1. Extract Stage 4 into the existing Codespace. Do not overwrite the private .env.local file.
+2. Run `npm ci`.
+3. In Supabase SQL Editor run only `supabase/migrations/004_jobradar_cv.sql` in a new query. Run `supabase/tests/004_jobradar_cv_tests.sql` in a separate query; all synthetic fixtures roll back. Do not rerun earlier migrations.
+4. Create a free-tier Gemini API key in Google AI Studio. Keep billing disabled. Add it after GEMINI_API_KEY= in the existing .env.local. Set GEMINI_MODEL=gemini-3.5-flash-lite. Never show or commit the key.
+5. Run `npm run dev`, sign in and open CV & ATS. Upload a selectable-text PDF (5 MiB max, 30 pages max; scans/password-protected PDFs are not supported). Your original stays unchanged in private Supabase Storage.
+6. Review extracted text, select only non-identifying professional lines and explicitly approve. The free Gemini tier may use submitted content to improve Google products. Never select personal or confidential information. The original PDF and unapproved text are never sent to Google.
+7. Run ATS review. Scores are estimates based only on approved lines and target preferences. Previously completed unchanged reviews are cached. Rate-limited reviews queue durably; retry when the timer ends. No background scheduler or paid worker is required.
+
+### Stage 4 tests
+
+```bash
+npm run typecheck
+npm run lint
+npm run test:cv
+npm run test:db
+npm run build
+npm run test:http
+```
+
+Database tests use ephemeral local PostgreSQL with simulated Supabase Auth/Storage metadata; real Storage HTTP and real Gemini API are verified by the owner's live smoke test. The CV screen provides original download, line selection/approval, revocation, review caching, and confirmed per-CV deletion. Do not rerun Stage 1's older grant assertions against Stage 4: the newer migration intentionally tightens write grants.
 
 ## Run this stage
 

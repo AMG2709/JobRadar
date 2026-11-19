@@ -43,6 +43,7 @@ try {
     const response = await fetch(base + path);
     assert.equal(response.status, 200, path);
     assert.equal(response.headers.get('x-frame-options'), 'DENY');
+    assert.equal(response.headers.get('referrer-policy'), 'same-origin');
     assert.match(response.headers.get('cache-control') ?? '', /no-store/);
     assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/);
     const policy = response.headers.get('content-security-policy') ?? '';
@@ -64,6 +65,10 @@ try {
   const unavailable = await fetch(base + '/api/auth/login', { method: 'POST', redirect: 'manual', headers: { origin: base, 'content-type': 'application/x-www-form-urlencoded' }, body: 'email=outside@example.invalid' });
   assert.equal(unavailable.status, 303);
   assert.match(unavailable.headers.get('location') ?? '', /status=unavailable/);
+  const cvRequest = origin => fetch(base + '/api/cvs', {method:'POST',headers:{origin,'content-type':'application/json'},body:JSON.stringify({action:'init',label:'Test',filename:'test.pdf',size:100})});
+  assert.equal((await cvRequest('https://outside.example')).status,403);
+  assert.equal((await cvRequest(base)).status,401);
+  console.log('PASS CV API: cross-origin and anonymous writes blocked');
   const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
   assert.equal(manifest.display, 'standalone');
   for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).status, 200);
