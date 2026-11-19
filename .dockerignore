@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.github
+.devcontainer
+.env*
+.venv*
+**/__pycache__
+*.zip
+*.log
+*.tsbuildinfo
+coverage
+out
+supabase
+.DS_Store

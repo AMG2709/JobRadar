@@ -12,12 +12,16 @@ export function publicSupabaseConfig() {
 }
 
 export function appOrigin(): string | null {
-  const raw = process.env.APP_URL?.trim();
+  // Render provides the stable public URL at runtime. Never derive the
+  // canonical origin from a request's Host or X-Forwarded-Host header.
+  const explicit = process.env.APP_URL?.trim();
+  const raw = explicit || (process.env.RENDER === "true" ? process.env.RENDER_EXTERNAL_URL?.trim() : undefined);
   if (!raw) return null;
   try {
     const url = new URL(raw);
     if (url.username || url.password || url.search || url.hash || url.pathname !== "/") return null;
     if (url.protocol !== "https:" && !(url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname))) return null;
+    if (!explicit && (url.protocol !== "https:" || !url.hostname.endsWith(".onrender.com") || url.port)) return null;
     return url.origin;
   } catch { return null; }
 }

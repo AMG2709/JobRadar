@@ -13,6 +13,10 @@ export const cvActionSchema = z.discriminatedUnion("action", [
 export const excerptSchema = z.array(z.object({ line: z.number().int().positive(), text: z.string().min(1).max(1200) })).max(300);
 export type Excerpt = z.infer<typeof excerptSchema>;
 export const cvLines = (text: string) => text.split("\n").map((text, i) => ({ line: i+1, text })).filter(l => l.text.trim());
+const connectors=new Set("a an the and or for to in of by from with on across as".split(" "));
+const factWords=(s:string)=>(s.toLowerCase().match(/[\p{L}\p{N}+#]+/gu)??[]).filter(w=>!connectors.has(w)).sort().join("|");
+export function safeReplacement(original:string,replacement:string){const numbers=(s:string)=>(s.match(/\d+(?:[.,]\d+)*/g)??[]).join("|");return original.trim()!==replacement.trim()&&Boolean(replacement.trim())&&factWords(original)===factWords(replacement)&&numbers(original)===numbers(replacement)&&!/[\r\n\x00-\x1f]/.test(replacement);}
+export function uniqueSafeEdits<T extends {line:number;original:string;replacement:string}>(edits:T[]):T[]{const seen=new Set<number>();return edits.filter(e=>{if(seen.has(e.line)||!safeReplacement(e.original,e.replacement))return false;seen.add(e.line);return true;});}
 // A conservative extra check. Users must still remove names, employers,
 // project identifiers, addresses and any identifying facts themselves.
 export function looksSensitive(text: string, displayName = "") {

@@ -4,8 +4,8 @@ import { motion } from "framer-motion";
 import { ArrowRight, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
-export function PageHeader({ eyebrow, title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
-  return <div className="page-heading"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="page-description">{description}</p></div>{action && <div className="page-action">{action}</div>}</div>;
+export function PageHeader({ title, description, action }: { eyebrow: string; title: string; description: string; action?: ReactNode }) {
+  return <div className="page-heading"><div><h1>{title}</h1>{description&&<p className="page-description">{description}</p>}</div>{action && <div className="page-action">{action}</div>}</div>;
 }
 
 export function LinkButton({ href, children, variant = "primary" }: { href: string; children: ReactNode; variant?: "primary" | "secondary" }) {
@@ -30,7 +30,7 @@ export function EmptyState({ title, description, variant, children }: { title: s
 }
 
 export function StatCard({ icon: Icon, label, value, detail, tone = "accent" }: { icon: LucideIcon; label: string; value: number | string; detail: string; tone?: "accent" | "green" | "blue" | "amber" }) {
-  return <div className="stat-card"><div className="stat-top"><span className={`stat-icon tone-${tone}`}><Icon size={19}/></span><span>{label}</span></div><strong className="stat-number">{value}</strong><p>{detail}</p></div>;
+  return <div className="stat-card"><div className="stat-top"><span className={`stat-icon tone-${tone}`}><Icon size={19}/></span><span>{label}</span></div><strong className="stat-number">{value}</strong>{detail&&<p>{detail}</p>}</div>;
 }
 
 export function ScoreRing({ score, label = "Fit score" }: { score: number | null; label?: string }) {

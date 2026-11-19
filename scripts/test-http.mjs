@@ -3,6 +3,8 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
+import { cpSync, mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 // Production smoke test: no browser automation or external API required.
 const probe = createServer();
@@ -11,7 +13,15 @@ await once(probe, 'listening');
 const port = probe.address().port;
 await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()));
 const base = `http://127.0.0.1:${port}`;
-const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', APP_URL: base, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '', SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '' } });
+const standalone=process.env.JOBRADAR_STANDALONE==='1';
+const runtime=resolve('.next/standalone');
+if(standalone){
+  cpSync('public',resolve(runtime,'public'),{recursive:true});
+  cpSync('.next/static',resolve(runtime,'.next/static'),{recursive:true});
+  mkdirSync(resolve(runtime,'scripts'),{recursive:true});
+  cpSync('scripts/tailor_pdf.py',resolve(runtime,'scripts/tailor_pdf.py'));
+}
+const child = spawn(process.execPath, standalone?['server.js']:['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], { cwd:standalone?runtime:process.cwd(),stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, HOSTNAME:'127.0.0.1',PORT:String(port),NEXT_TELEMETRY_DISABLED: '1', APP_URL: base, NEXT_PUBLIC_SUPABASE_URL: '', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: '', SUPABASE_SECRET_KEY: '', SUPABASE_SERVICE_ROLE_KEY: '' } });
 let logs = '';
 let launchError;
 child.on('error', error => { launchError = error; });
@@ -30,6 +40,8 @@ async function ready() {
 
 try {
   await ready();
+  const health=await fetch(base+'/api/health');assert.equal(health.status,200);assert.deepEqual(await health.json(),{ok:true});assert.equal(health.headers.get('cache-control'),'no-store');
+  console.log('PASS production liveness endpoint');
   for (const path of ['/', '/jobs', '/assistant', '/cvs', '/suggested', '/settings', '/onboarding']) {
     const response = await fetch(base + path, { redirect: 'manual' });
     if (response.status === 307) assert.match(response.headers.get('location') ?? '', /\/login$/);
@@ -72,6 +84,11 @@ try {
   assert.equal((await fetch(base+'/api/jobs')).status,401);
   for(const origin of ['https://outside.example',base])assert.equal((await fetch(base+'/api/jobs',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'})).status,origin===base?401:403);
   console.log('PASS Jobs API: unauthenticated and cross-origin access blocked');
+  for(const path of ['/api/assistant','/api/discovery','/api/tailor']){
+    if(path!=='/api/tailor')assert.equal((await fetch(base+path)).status,401,path);
+    for(const origin of ['https://outside.example',base])assert.equal((await fetch(base+path,{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'})).status,origin===base?401:403,path);
+    console.log(`PASS ${path}: unauthenticated and cross-origin writes blocked`);
+  }
   const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
   assert.equal(manifest.display, 'standalone');
   for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).status, 200);

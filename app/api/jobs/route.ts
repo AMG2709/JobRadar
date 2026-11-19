@@ -22,7 +22,7 @@ export async function POST(request:NextRequest){
  const input=parsed.data,owner=member.id;
  try{
   const user=await createUserClient(),admin=createPrivilegedClient();
-  const quota=async()=>{const q=await user.rpc("consume_ai_quota");if(q.error)throw new GeminiError("quota_unavailable",true,60);if(!q.data?.allowed)throw new GeminiError("rate_limit",true,q.data?.retry_after??60);};
+  const quota=async()=>{const q=await user.rpc("consume_ai_quota");if(q.error)throw new GeminiError("quota_unavailable",true,60);if(!q.data?.allowed)throw new GeminiError("jobradar_quota",true,q.data?.retry_after??60);};
   const prefResult=async()=>{const p=await user.from("preferences").select("target_titles,ranked_countries,minimum_monthly_salary,salary_currency,work_modes,seniority,preferred_companies,avoided_companies,preferred_industries,avoided_industries,restrictions,email_tone,signature").eq("owner_id",owner).single();if(p.error)throw new Error("preferences");const {signature,...preferences}=p.data;return {signature,preferences};};
   if(input.action==="fetch"){await quota();try{return json({text:await fetchJobText(input.url)});}catch{return json({error:"This site could not be read without login or redirects. Paste the job text instead, or use a screenshot."},422);}}
   if(input.action==="extract"||input.action==="ocr"){
@@ -63,7 +63,7 @@ export async function POST(request:NextRequest){
   }
   const analysisHash=hashInput(["fit-v1",job.content_hash,config.model,cvs,preferences]);
   if(analysis&&analysis.input_hash!==analysisHash)return json({error:"Your CV or preferences have changed. Analyze again before drafting."},409);
-  const hash=input.action==="analyze"?analysisHash:hashInput(["kit-v1",analysisHash,analysis?.id,signature]);
+  const hash=input.action==="analyze"?analysisHash:hashInput(["kit-v2",analysisHash,analysis?.id,signature]);
   const table=input.action==="analyze"?"job_analyses":"application_kits",operation=input.action==="analyze"?"analyze_job":"draft_email";
   const cached=await user.from(table).select("id").eq("owner_id",owner).eq("job_id",job.id).eq("input_hash",hash).maybeSingle();if(cached.error)throw new Error("cache");if(cached.data)return json({ok:true,cached:true});
   const claim=await admin.rpc("claim_job_ai",{p_owner:owner,p_job:job.id,p_operation:operation,p_hash:hash});if(claim.error||!claim.data)throw new Error("claim");
@@ -72,8 +72,8 @@ export async function POST(request:NextRequest){
   try{
    await quota();let record:Record<string,unknown>;
    if(input.action==="analyze"){
-    const fit=await analyzePosting(job,job.posting_text,cvs,preferences);const s=fit.salary;
-    record={best_cv_id:fit.best_cv_id,verdict:fit.verdict,fit_score:fit.fit_score,reason:fit.reason,matched_requirements:fit.matched_requirements,missing_requirements:fit.missing_requirements,salary_kind:job.stated_salary?"posted":s?"estimate":"unknown",salary_posted_text:job.stated_salary||null,estimated_monthly_min:!job.stated_salary&&s?s.min:null,estimated_monthly_max:!job.stated_salary&&s?s.max:null,salary_currency:!job.stated_salary&&s?s.currency:null,salary_confidence:!job.stated_salary&&s?s.confidence:null,salary_basis:!job.stated_salary&&s?s.basis:null};
+    const fit=await analyzePosting(job,job.posting_text,cvs,preferences);
+    record={best_cv_id:fit.best_cv_id,verdict:fit.verdict,fit_score:fit.fit_score,reason:fit.reason,matched_requirements:fit.matched_requirements,missing_requirements:fit.missing_requirements,salary_kind:job.stated_salary?"posted":"unknown",salary_posted_text:job.stated_salary||null,estimated_monthly_min:null,estimated_monthly_max:null,salary_currency:null,salary_confidence:null,salary_basis:null};
    }else{
     const cv=cvs.find(c=>c.id===analysis?.best_cv_id)!;const matches=fitSchema.shape.matched_requirements.parse(analysis?.matched_requirements);const email=buildEmail(job.title,job.company,matches,signature);const edits=await generateEdits(job,cv.lines,preferences);record={analysis_id:analysis!.id,...email,cv_edits:edits};
    }

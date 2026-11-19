@@ -7,6 +7,7 @@ import { createPrivilegedClient, createUserClient } from "@/lib/supabase/server"
 import { CV_BUCKET, MAX_PDF, cvActionSchema, cvLines, excerptSchema, looksSensitive } from "@/lib/cv-schema";
 import { extractPdf } from "@/lib/pdf-text";
 import { geminiConfig, generateReview, GeminiError, reviewKey } from "@/lib/gemini";
+import { providerMessage } from "@/lib/job-ai";
 import { targetTitles, countryOptions, workModes } from "@/lib/onboarding";
 export const runtime="nodejs";
 export const maxDuration=90;
@@ -89,7 +90,7 @@ export async function POST(request: NextRequest) {
       try {
         const quota=await user.rpc("consume_ai_quota");
         if(quota.error) throw new GeminiError("quota_unavailable",true,60);
-        if(!quota.data?.allowed) throw new GeminiError("rate_limit",true,quota.data?.retry_after??60);
+        if(!quota.data?.allowed) throw new GeminiError("jobradar_quota",true,quota.data?.retry_after??60);
         const review=await generateReview(excerpt.data,preferences);
         // Do not persist a response when consent was changed during generation.
         const current=await user.from("cv_documents").select("ai_approved_at").eq("id",cv.id).eq("owner_id",owner).maybeSingle();
@@ -103,7 +104,7 @@ export async function POST(request: NextRequest) {
         const retry=Math.max(failure.retryAfter,Math.min(900,15*2**(Number(attempt)-1)));
         const queued=failure.temporary && attempt<8;
         await updateQueue({state:queued?"queued":"failed",lease_until:null,error_code:failure.code,next_attempt_at:new Date(Date.now()+retry*1000).toISOString()});
-        return json({error:queued?"AI is busy or temporarily unavailable. Your review is queued; retry later.":failure.code==="provider_403"||failure.code==="provider_401"?"Gemini denied access. Check your API key and free-tier project in AI Studio.":failure.code==="provider_404"?"Gemini model not found. Check GEMINI_MODEL.":"AI review could not complete. Check your Gemini API settings.",...(queued?{retryAfter:retry}:{})},queued?429:503);
+        return json({error:providerMessage(failure.code)+(queued?" Review queued; retry when the timer ends.":""),...(queued?{retryAfter:retry}:{})},queued?429:503);
       }
     }
     return json({error:"Unknown request."},400);

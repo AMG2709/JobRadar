@@ -55,6 +55,24 @@ export function normalizeListings(raw:Record<string,unknown>[],region:Region,tar
   return [{owner_id:target.owner_id,title,company,url,why_fit:fit.why_fit,score:fit.score,country:region.country,location,snippet,source,salary,provider_updated_at:new Date(updated).toISOString(),last_seen_at:now.toISOString(),verified:false}];
  });
 }
+// Read-only chat search: use the existing regional keys, not a new provider or a CV upload.
+// At most six concurrent searches; no changes to shared jobs or scheduled discovery preferences.
+export async function searchChatJobs(target:Target,cvText:string,explicitMarkets:string[]=[],now=new Date()){
+ const roles=[...new Set(target.target_titles.map(t=>clean(t,120)).filter(Boolean))].slice(0,3);
+ const wanted=explicitMarkets.length?explicitMarkets:target.ranked_countries;
+ const requested=explicitMarkets.length?regions.filter(r=>wanted.includes(r.country)||(wanted.includes("Europe")&&["Germany","United Kingdom"].includes(r.country))):regions.filter(r=>r.country==="Egypt"||wanted.includes(r.country)||(wanted.some(c=>c.toLowerCase()==="europe")&&["Germany","United Kingdom"].includes(r.country)));
+ const markets=requested.filter(r=>process.env[r.env]?.trim());
+ const unavailable=requested.filter(r=>!process.env[r.env]?.trim()).map(r=>r.country);
+ const tasks=roles.flatMap(query=>markets.map(region=>({query,region}))).slice(0,6);
+ const responses=await Promise.allSettled(tasks.map(async ({query,region})=>normalizeListings(await regionSearch(region,query),region,{...target,target_titles:roles},cvText,now)));
+ const successful=responses.filter(r=>r.status==="fulfilled");
+ const unique=new Map(successful.flatMap(r=>r.value).map(row=>[row.url,row]));
+ const ordered=[...unique.values()].sort((a,b)=>b.score-a.score);
+ // Prefer home market without excluding explicitly requested foreign markets.
+ const egypt=ordered.filter(r=>r.country==="Egypt"),abroad=ordered.filter(r=>r.country!=="Egypt");
+ const listings=explicitMarkets.length===1?ordered.slice(0,6):[...egypt.slice(0,3),...abroad.slice(0,3),...egypt.slice(3),...abroad.slice(3)].slice(0,6);
+ return {roles,markets:[...new Set(tasks.map(t=>t.region.country))],unavailable,successful:successful.length,failed:responses.length-successful.length,listings};
+}
 export async function runDiscovery(admin:SupabaseClient,target:Target){
  const markets=selectMarkets(target);if(!markets.length)return {state:"unconfigured",count:0,message:"Configure at least one regional Jooble key."};
  const claim=await admin.rpc("jobradar_claim_discovery",{p_owner:target.owner_id});

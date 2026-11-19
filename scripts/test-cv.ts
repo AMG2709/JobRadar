@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { extractPdf } from "../lib/pdf-text";
-import { cvLines, cvActionSchema, looksSensitive, MAX_PDF } from "../lib/cv-schema";
+import { cvLines, cvActionSchema, looksSensitive, MAX_PDF, safeReplacement } from "../lib/cv-schema";
 import { generateReview, validateReview, GeminiError } from "../lib/gemini";
 import { sameOrigin } from "../lib/auth/forms";
+import { appOrigin } from "../lib/supabase/config";
 import { NextRequest } from "next/server";
 // Synthetic, non-personal text PDF, with a valid cross-reference table.
 function pdf(text: string) {
@@ -38,6 +39,9 @@ async function main() {
   const good={score:7,missing_keywords:["Python"],section_issues:[],wording_issues:[],prioritized_edits:[{priority:"High",line:1,original:lines[0].text,replacement:"Monitored telecom alarms across 20 sites and supported incident coordination.",reason:"Clearer phrasing"}]};
   assert.equal(validateReview(good,lines).score,7);
   assert.equal(validateReview(good,lines).prioritized_edits.length,1);
+  assert.equal(validateReview({...good,prioritized_edits:[good.prioritized_edits[0],good.prioritized_edits[0]]},lines).prioritized_edits.length,1);
+  assert.equal(validateReview({...good,prioritized_edits:[{...good.prioritized_edits[0],replacement:"Monitored telecom alarms across 20 sites."}]},lines).prioritized_edits.length,0);
+  assert.equal(safeReplacement("Led 3 teams across 20 sites","Led 20 teams across 3 sites"),false);
   assert.equal(validateReview({...good,prioritized_edits:[{...good.prioritized_edits[0],replacement:"Monitored telecom alarms with Python"}]},lines).prioritized_edits.length,0);
   assert.throws(()=>validateReview({...good,prioritized_edits:[{...good.prioritized_edits[0],replacement:"Managed 100 sites"}]},lines));
   assert.throws(()=>validateReview({...good,prioritized_edits:[{...good.prioritized_edits[0],line:99}]},lines));
@@ -65,6 +69,12 @@ async function main() {
   assert.equal(sameOrigin(request("same-site","https://localhost:3000")),false);
   process.env.CODESPACES="false";
   assert.equal(sameOrigin(request("same-origin","https://localhost:3000")),false);
+  delete process.env.APP_URL;process.env.RENDER="true";process.env.RENDER_EXTERNAL_URL="https://jobradar-test.onrender.com";
+  assert.equal(appOrigin(),"https://jobradar-test.onrender.com");
+  assert.equal(sameOrigin(request("same-origin","https://jobradar-test.onrender.com")),true);
+  assert.equal(sameOrigin(request("same-origin","https://localhost:3000")),false);
+  process.env.RENDER_EXTERNAL_URL="https://attacker.invalid";assert.equal(appOrigin(),null);
+  process.env.APP_URL="https://jobradar.example";assert.equal(appOrigin(),"https://jobradar.example");
   console.log("PASS real PDF extraction, size/type checks, privacy filters, Zod and evidence validation");
   console.log("PASS mock Gemini response, 429 backoff and Codespaces origin guard");
 }

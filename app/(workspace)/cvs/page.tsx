@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { LockKeyhole } from "lucide-react";
 import { PageHeader } from "@/components/ui";
 import { requireMember } from "@/lib/auth/session";
 import { createUserClient } from "@/lib/supabase/server";
@@ -26,7 +25,7 @@ export default async function CvPage() {
     });
   } catch { unavailable=true; }
   const config=publicSupabaseConfig();
-  return <><PageHeader eyebrow="YOUR PROFESSIONAL PROFILE" title="CV & ATS" description="Manage your original PDFs and evidence-based ATS reviews." action={<span className="count-chip"><LockKeyhole size={16}/> Private</span>}/>
+  return <><PageHeader eyebrow="YOUR PROFESSIONAL PROFILE" title="CVs" description="Review and tailor your CV."/>
     <CvWorkspace items={items} displayName={member.displayName} configured={Boolean(geminiConfig())} unavailable={unavailable} storageUrl={config?.url??""} storageKey={config?.key??""}/>
   </>;
 }

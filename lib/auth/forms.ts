@@ -13,7 +13,7 @@ export function sameOrigin(request: NextRequest) {
   return process.env.CODESPACES === "true" &&
     Boolean(process.env.CODESPACE_NAME && process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN) &&
     origin === `https://${process.env.CODESPACE_NAME}-3000.${process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN}` &&
-    received === "https://localhost:3000" &&
+    (received === "https://localhost:3000" || received === "http://localhost:3000") &&
     request.headers.get("sec-fetch-site") === "same-origin";
 }
 

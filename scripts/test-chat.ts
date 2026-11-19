@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import {chatReply,simpleClockReply,simpleGreetingReply,simpleIdentityReply} from "../lib/chat-ai";
+import {chatKeyboardHeight} from "../lib/chat-viewport";
+import {chatAction,type ChatMessage} from "../lib/chat-schema";
+import {GeminiError} from "../lib/gemini";
+import {chatIntent} from "../lib/chat-intent";
+async function main(){
+ const turns:ChatMessage[]=[{id:"1",role:"user",content:"ana 3ayz shoghl",created_at:""},{id:"2",role:"assistant",content:"Which role?",created_at:""},{id:"3",role:"user",content:"Telecom engineer",created_at:""},{id:"4",role:"assistant",content:"Which specialty?",created_at:""}];
+ assert.equal(chatIntent("ana 3ayz shoghl").search,true);
+ assert.equal(chatIntent("Telecom engineer",turns.slice(0,2)).search,true);
+ assert.deepEqual(chatIntent("Wireless",turns).roles,["RAN Engineer","Wireless Engineer","RF Engineer"]);
+ assert.equal(chatIntent("Wireless",turns).career,true);
+ assert.equal(chatIntent("What is wireless?",turns).search,false);
+ assert.equal(chatIntent("Find RAN jobs based on my CV").search,true);
+ assert.deepEqual(chatIntent("Find mechanical engineer jobs").roles,["mechanical engineer"]);
+ assert.equal(chatIntent("Explain VLANs",turns).career,false);
+ assert.deepEqual(chatIntent("UAE",[...turns,{id:"5",role:"user",content:"Wireless",created_at:""}]).markets,["United Arab Emirates"]);
+ assert.match(simpleClockReply("El sa3a kam yala",new Date("2026-11-19T18:07:00Z"))??"",/8:07/);
+ assert.match(simpleClockReply("الساعة كام",new Date("2026-11-19T18:07:00Z"))??"",/8:07/);
+ assert.equal(simpleClockReply("What time should I apply for jobs?"),null);
+ assert.equal(simpleClockReply("Hi"),null);
+ assert.match(simpleClockReply("What time is it?",new Date("2026-11-19T18:07:00Z"))??"",/8:07/);
+ assert.equal(simpleClockReply("What time is it in London?"),null);
+ assert.equal(simpleGreetingReply("Hi!"),"Hey! How can I help?");
+ assert.equal(simpleGreetingReply("Hi, what is Python?"),null);
+ assert.equal(simpleGreetingReply("El sa3a kam"),null);
+ assert.match(simpleIdentityReply("Who are you?")??"",/JobRadar AI/);
+ assert.match(simpleIdentityReply("انت مين؟")??"",/JobRadar AI/);
+ assert.match(simpleIdentityReply("enta meen?")??"",/JobRadar AI/);
+ assert.equal(simpleIdentityReply("Who are you and can you explain Python?"),null);
+ assert.equal(chatKeyboardHeight(true,true,750,420),420);
+ assert.equal(chatKeyboardHeight(true,false,750,420),null);
+ assert.equal(chatKeyboardHeight(true,true,750,695),null);
+ assert.equal(chatKeyboardHeight(false,true,750,420),null);
+ assert.equal(chatKeyboardHeight(true,true,750,420,1.5),null);
+ process.env.GEMINI_API_KEY="synthetic-test-key";
+ process.env.GEMINI_MODEL="gemini-test";
+ const history:ChatMessage[]=Array.from({length:40},(_,i)=>({id:String(i),role:i%2?"assistant":"user",content:`history-${i}`,created_at:""}));
+ const originalFetch=globalThis.fetch;
+ try{
+ globalThis.fetch=async (url,init)=>{
+  assert.match(String(url),/models\/gemini-test:generateContent$/);
+  const headers=new Headers(init?.headers);assert.equal(headers.get("x-goog-api-key"),"synthetic-test-key");
+  const data=JSON.parse(String(init?.body));assert.equal(data.contents.length,25);assert.equal(data.contents[0].role,"user");assert.equal(data.contents[0].parts[0].text,"history-16");
+  assert.equal(data.contents[24].role,"user");assert.equal(data.contents[24].parts[1].text,"hello");assert.equal(data.contents[24].parts[0].inlineData.mimeType,"image/png");assert.ok(!data.systemInstruction.parts[0].text.includes("Server reference date/time"));
+  return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:"hidden",thought:true},{text:"Hello!"}]}}]});
+ };
+ assert.equal(await chatReply(history,"hello",null,{image:{mime:"image/png",data:"test"}}),"Hello!");
+ globalThis.fetch=async(_url,init)=>{
+  const data=JSON.parse(String(init?.body));
+  assert.deepEqual(data.contents.at(-1),{role:"user",parts:[{text:"Explain VLANs"}]});
+  assert.ok(!data.systemInstruction.parts[0].text.includes("Server reference date/time"));
+  return Response.json({candidates:[{finishReason:"STOP",content:{parts:[{text:"A VLAN is a logical network segment."}]}}]});
+ };
+ assert.match(await chatReply([{id:"1",role:"user",content:"What time is it?",created_at:""},{id:"2",role:"assistant",content:"8:28 PM",created_at:""}],"Explain VLANs",null),/VLAN/);
+ let calls=0;
+ globalThis.fetch=async()=>{calls++;return new Response("busy",{status:429,headers:{"retry-after":"30"}});};
+ await assert.rejects(()=>chatReply([],"hello",null),(e)=>e instanceof GeminiError&&e.code==="rate_limit"&&e.retryAfter===30);
+ assert.equal(calls,1);
+ calls=0;
+ process.env.GEMINI_FALLBACK_MODEL="gemini-test-fallback";
+ globalThis.fetch=async(url)=>{calls++;assert.match(String(url),calls===1?/models\/gemini-test:generateContent$/:/models\/gemini-test-fallback:generateContent$/);return calls===1?new Response("overloaded",{status:503}):Response.json({candidates:[{content:{parts:[{text:"Recovered"}]}}]});};
+ assert.equal(await chatReply([],"Explain VLANs",null),"Recovered");assert.equal(calls,2);
+ delete process.env.GEMINI_FALLBACK_MODEL;
+ calls=0;globalThis.fetch=async()=>{calls++;return new Response("busy",{status:503,headers:{"retry-after":"60"}});};
+ await assert.rejects(()=>chatReply([],"hello",null),(e)=>e instanceof GeminiError&&e.code==="provider_503"&&e.retryAfter===60);assert.equal(calls,1);
+ const input={action:"send",threadId:"a1111111-1111-4111-8111-111111111111",message:"hi",useContext:false,acknowledged:true};
+ assert.ok(chatAction.safeParse(input).success);assert.ok(!chatAction.safeParse({...input,acknowledged:false}).success);
+ assert.ok(!chatAction.safeParse({...input,attachment:{mime:"text/html",data:"abc"}}).success);
+ console.log("PASS assistant history, consent, attachment and provider error handling");
+ }finally{globalThis.fetch=originalFetch;}
+}
+void main().catch(e=>{console.error(e);process.exitCode=1;});
