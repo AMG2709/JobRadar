@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { setTimeout as delay } from 'node:timers/promises';
+
+// Production smoke test: no browser automation or external API required.
+const probe = createServer();
+probe.listen(0, '127.0.0.1');
+await once(probe, 'listening');
+const port = probe.address().port;
+await new Promise((resolve, reject) => probe.close(error => error ? reject(error) : resolve()));
+const base = `http://127.0.0.1:${port}`;
+const child = spawn(process.execPath, ['node_modules/next/dist/bin/next', 'start', '--hostname', '127.0.0.1', '--port', String(port)], { stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' } });
+let logs = '';
+let launchError;
+child.on('error', error => { launchError = error; });
+child.stdout.on('data', data => { logs = (logs + data).slice(-4000); });
+child.stderr.on('data', data => { logs = (logs + data).slice(-4000); });
+
+async function ready() {
+  for (let i = 0; i < 60; i++) {
+    if (launchError) throw launchError;
+    if (child.exitCode !== null) throw new Error(`Production server exited early. Run npm run build first.\n${logs}`);
+    try { const response = await fetch(base, { signal: AbortSignal.timeout(1000) }); if (response.ok) return; } catch { /* Server is still booting. */ }
+    await delay(250);
+  }
+  throw new Error(`Production server did not start.\n${logs}`);
+}
+
+try {
+  await ready();
+  for (const path of ['/', '/jobs', '/assistant', '/cvs', '/suggested', '/settings']) {
+    const response = await fetch(base + path);
+    assert.equal(response.status, 200, path);
+    assert.equal(response.headers.get('x-frame-options'), 'DENY');
+    assert.match(response.headers.get('cache-control') ?? '', /no-store/);
+    assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/);
+    const policy = response.headers.get('content-security-policy') ?? '';
+    const nonce = policy.match(/'nonce-([^']+)'/)?.[1];
+    assert.ok(nonce, 'CSP nonce is required');
+    assert.ok(!policy.includes("'unsafe-eval'"));
+    const html = await response.text();
+    const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+    assert.ok(scripts.length > 0, 'Next hydration scripts must exist');
+    assert.ok(scripts.every(tag => tag.includes(`nonce="${nonce}"`)), `Unnonced script on ${path}`);
+    assert.match(html, /JobRadar/);
+    console.log(`PASS ${path}: HTML, CSP, nonce, privacy headers`);
+  }
+  const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
+  assert.equal(manifest.display, 'standalone');
+  for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).status, 200);
+  for (const asset of ['/icons/apple-touch-icon.png', '/sw.js', '/offline.html']) assert.equal((await fetch(base + asset)).status, 200);
+  assert.match(await (await fetch(base + '/robots.txt')).text(), /Disallow: \//);
+  console.log('PASS PWA assets and robots policy');
+} finally {
+  child.kill('SIGTERM');
+}

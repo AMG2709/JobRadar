@@ -1,0 +1,8 @@
+{
+  "name": "JobRadar Development",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:1-22-bookworm",
+  "containerEnv": { "NEXT_TELEMETRY_DISABLED": "1" },
+  "forwardPorts": [3000],
+  "portsAttributes": { "3000": { "label": "JobRadar", "onAutoForward": "notify" } },
+  "customizations": { "vscode": { "extensions": ["bradlc.vscode-tailwindcss", "dbaeumer.vscode-eslint"] } }
+}
