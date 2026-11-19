@@ -31,7 +31,7 @@ export function AppShell({ children, displayName }: { children: ReactNode; displ
       <nav className="sidebar-nav" aria-label="Main pages"><span className="nav-heading sidebar-copy">Workspace</span>
         {navigation.filter(i => i.href !== "/settings").map(item => <Link key={item.href} href={item.href} title={item.label} className={`nav-link ${isCurrent(pathname, item.href) ? "active" : ""}`} aria-current={isCurrent(pathname, item.href) ? "page" : undefined}><item.icon size={19}/><span className="sidebar-copy">{item.label}</span>{isCurrent(pathname, item.href) && <span className="nav-indicator"/>}</Link>)}
       </nav>
-      <div className="sidebar-bottom"><div className="sidebar-note sidebar-copy"><span className="online-dot"/><span>Authenticated session</span><span className="sidebar-version">04</span></div>
+      <div className="sidebar-bottom"><div className="sidebar-note sidebar-copy"><span className="online-dot"/><span>Authenticated session</span><span className="sidebar-version">05</span></div>
         <Link href="/settings" title="Settings" className={`nav-link ${isCurrent(pathname, "/settings") ? "active" : ""}`} aria-current={isCurrent(pathname, "/settings") ? "page" : undefined}><Settings size={19}/><span className="sidebar-copy">Settings</span>{isCurrent(pathname, "/settings") && <span className="nav-indicator"/>}</Link>
       </div>
     </aside>
@@ -39,7 +39,7 @@ export function AppShell({ children, displayName }: { children: ReactNode; displ
       <header className="topbar"><div className="breadcrumb"><button type="button" className="icon-button desktop-collapse" onClick={() => setCollapsed(v => !v)} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} aria-expanded={!collapsed}>{collapsed ? <PanelLeftOpen size={19}/> : <PanelLeftClose size={19}/>}</button><Link className="mobile-brand" href="/" aria-label="JobRadar home"><BrandMark size={29}/></Link><span className="breadcrumb-root">Workspace</span><ChevronRight className="breadcrumb-chevron" size={16}/><strong>{active.label}</strong></div>
         <div className="topbar-actions"><span className="preview-badge"><span className="online-dot"/>Private session</span><button type="button" className="icon-button topbar-search" onClick={() => setCommandOpen(true)} aria-label="Open command palette"><Search size={18}/></button><Link href="/settings" className="topbar-avatar" aria-label="Workspace settings">{initials}</Link></div></header>
       <motion.main id="main-content" key={pathname} className="content" initial={{ opacity: 0, y: 5 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .24 }} tabIndex={-1}>{children}</motion.main>
-      <footer className="footer"><span><ShieldCheck size={14}/> Private career workspace</span><span>JobRadar · Stage 04</span></footer>
+      <footer className="footer"><span><ShieldCheck size={14}/> Private career workspace</span><span>JobRadar · Stage 06</span></footer>
     </div>
     {pathname !== "/assistant" && <Link href="/assistant" className="ask-fab" aria-label="Open AI assistant"><Sparkles size={19}/><span>Ask AI</span></Link>}
     <nav className="bottom-nav" aria-label="Mobile navigation">{navigation.filter(i => i.href !== "/suggested").map(item => <Link key={item.href} href={item.href} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} className={isCurrent(pathname, item.href) ? "active" : ""}><item.icon size={21}/><span>{item.short}</span></Link>)}</nav>

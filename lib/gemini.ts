@@ -46,7 +46,7 @@ export async function generateReview(excerpt: Excerpt, preferences: unknown): Pr
       body: JSON.stringify({ systemInstruction:{parts:[{text:prompt}]}, contents:[{role:"user",parts:[{text:JSON.stringify({preferences,approved_cv_lines:excerpt})}]}], generationConfig:{responseMimeType:"application/json",temperature:0.1,maxOutputTokens:7000} }),
       signal:AbortSignal.timeout(50000), cache:"no-store"
     });
-    if (!response.ok) throw new GeminiError(response.status===429?"rate_limit":"provider_error",response.status===429 || response.status>=500,Math.min(86400,Math.max(0,Number(response.headers.get("retry-after"))||0)));
+    if (!response.ok) throw new GeminiError(response.status===429?"rate_limit":`provider_${response.status}`,response.status===429 || response.status>=500,Math.min(86400,Math.max(0,Number(response.headers.get("retry-after"))||0)));
     const body = z.object({candidates:z.array(z.object({finishReason:z.string().optional(),content:z.object({parts:z.array(z.object({text:z.string().optional(),thought:z.boolean().optional()}))})})).min(1)}).parse(await response.json());
     if (body.candidates[0].finishReason && body.candidates[0].finishReason!=="STOP") throw new GeminiError("incomplete",true);
     const raw = body.candidates[0].content.parts.filter(p=>!p.thought).map(p=>p.text??"").join("");

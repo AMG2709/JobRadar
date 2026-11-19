@@ -1,4 +1,26 @@
-# JobRadar · Stage 4
+# JobRadar · Stage 6
+
+## Stage 6: live job discovery
+
+1. Extract the patch into your existing Codespace; keep .env.local private and unchanged.
+2. Run supabase/migrations/006_jobradar_discovery.sql in Supabase SQL Editor.
+3. Put your regional Jooble API key in .env.local as JOOBLE_EG_API_KEY. Other regional keys are optional (AE, SA, DE, UK). Each country requires its own key.
+4. Restart dev; open Suggested jobs and click Search Now. Search uses your saved target titles and ranks actual provider results against target title and approved CV keywords locally. Jooble returns snippets, not verified complete postings. Open the employer listing before applying.
+5. To enable the 12-hour schedule, push .github/workflows/job-discovery.yml and the Stage 6 files to the private GitHub repo's default branch. Under Settings > Secrets and variables > Actions, configure NEXT_PUBLIC_SUPABASE_URL, SUPABASE_SECRET_KEY, and JOOBLE_EG_API_KEY as repository secrets. Optionally add the other regional keys. Never paste secrets into source code or logs. Run the workflow manually once from Actions, then the schedule runs even if Codespaces is stopped. GitHub scheduling can be delayed.
+6. Search attempts are limited to once per member per six hours; up to six role queries per configured market per run. Results stay private, upsert by owner and canonical URL, and show recent provider updates. Saving to the shared job pool is an explicit action. No automatic applications or email guesses.
+
+Tests: npm run test:discovery, npm run typecheck, npm run lint, npm run test:db.
+
+## Upgrade from Stage 4
+
+1. Stop the running dev server (Ctrl+C); extract Stage 5 into the existing Codespace. Never overwrite `.env.local`, and never share screenshots of it.
+2. Run `npm ci`.
+3. Run only `supabase/migrations/005_jobradar_jobs.sql` in the Supabase SQL Editor; then run `supabase/tests/005_jobradar_jobs_tests.sql` in a separate query. Test rows roll back automatically. Do not rerun earlier migrations.
+4. `npm run dev`. Open Jobs, Add job, paste a public job posting; optionally extract details with Gemini. Review exact fields, especially emails and salaries, before saving. You can save manually without AI. Supported public job sites are fetched best-effort without credentials, redirects, or private network access; paste text if unavailable. Crop screenshots to the posting and approve sharing only non-private content with Google's free tier. Images are resized and never stored.
+5. On a saved job select Analyze fit, then Create application kit. Approve non-identifying CV lines beforehand. Identical analysis/kit inputs are cached; changing CV or preferences creates a new version. Only voluntary recommendation badges and application statuses are shared. Notes, analysis, and email drafts are private. Never send a draft without reviewing it.
+6. Mark applied, verify the date, then Undo (clears the applied date). Test the shared status from the other account and verify private notes/analysis are absent. Try list/board and filters on mobile.
+
+Run `npm run test:jobs`, `npm run test:db`, `npm run typecheck`, `npm run lint`, `npm run build`, `npm run test:http`. No paid services are required. Local tests use synthetic CV and job data. Real Gemini API and Storage testing requires your configured accounts. Link extraction and AI estimates are best-effort; Stage 6 adds scheduled job discovery. The shared pool is capped at 500 jobs to bound free-tier storage and listing payloads.
 
 Private Ahmed/Fatma career workspace with magic-link authentication, onboarding, private CV upload and an evidence-based ATS review.
 

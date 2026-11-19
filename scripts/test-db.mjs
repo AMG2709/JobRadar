@@ -20,7 +20,7 @@ try{
     grant usage on schema storage to authenticated,anon,service_role;
     grant select,insert,update,delete on storage.objects to authenticated,service_role;
   `);
-  for(const file of ["migrations/001_jobradar_schema.sql","migrations/003_jobradar_auth.sql","migrations/004_jobradar_cv.sql","tests/004_jobradar_cv_tests.sql"]){
+  for(const file of ["migrations/001_jobradar_schema.sql","migrations/003_jobradar_auth.sql","migrations/004_jobradar_cv.sql","tests/004_jobradar_cv_tests.sql","migrations/005_jobradar_jobs.sql","tests/005_jobradar_jobs_tests.sql","migrations/005b_jobradar_optional_fields.sql","tests/005b_jobradar_optional_fields_tests.sql","migrations/006_jobradar_discovery.sql","tests/006_jobradar_discovery_tests.sql"]){
     const output=await db.exec(await readFile(new URL("../supabase/"+file,import.meta.url),"utf8"));
     console.log("PASS",file,output.flatMap(r=>r.rows).filter(r=>r.result).map(r=>r.result).join(""));
   }

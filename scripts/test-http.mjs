@@ -69,6 +69,9 @@ try {
   assert.equal((await cvRequest('https://outside.example')).status,403);
   assert.equal((await cvRequest(base)).status,401);
   console.log('PASS CV API: cross-origin and anonymous writes blocked');
+  assert.equal((await fetch(base+'/api/jobs')).status,401);
+  for(const origin of ['https://outside.example',base])assert.equal((await fetch(base+'/api/jobs',{method:'POST',headers:{origin,'content-type':'application/json'},body:'{}'})).status,origin===base?401:403);
+  console.log('PASS Jobs API: unauthenticated and cross-origin access blocked');
   const manifest = await (await fetch(base + '/manifest.webmanifest')).json();
   assert.equal(manifest.display, 'standalone');
   for (const icon of manifest.icons) assert.equal((await fetch(base + icon.src)).status, 200);

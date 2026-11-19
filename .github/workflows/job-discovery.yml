@@ -1,0 +1,32 @@
+name: JobRadar job discovery
+on:
+  schedule:
+    - cron: '17 6,18 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jobradar-job-discovery
+  cancel-in-progress: false
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Discover live jobs
+        run: npm run discover:scheduled
+        env:
+          NODE_OPTIONS: --dns-result-order=ipv4first
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+          JOOBLE_EG_API_KEY: ${{ secrets.JOOBLE_EG_API_KEY }}
+          JOOBLE_AE_API_KEY: ${{ secrets.JOOBLE_AE_API_KEY }}
+          JOOBLE_SA_API_KEY: ${{ secrets.JOOBLE_SA_API_KEY }}
+          JOOBLE_DE_API_KEY: ${{ secrets.JOOBLE_DE_API_KEY }}
+          JOOBLE_UK_API_KEY: ${{ secrets.JOOBLE_UK_API_KEY }}

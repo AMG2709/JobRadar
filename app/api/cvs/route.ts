@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
         const retry=Math.max(failure.retryAfter,Math.min(900,15*2**(Number(attempt)-1)));
         const queued=failure.temporary && attempt<8;
         await updateQueue({state:queued?"queued":"failed",lease_until:null,error_code:failure.code,next_attempt_at:new Date(Date.now()+retry*1000).toISOString()});
-        return json({error:queued?"AI is busy or temporarily unavailable. Your review is queued; retry later.":"AI review could not complete. Check your Gemini API settings.",...(queued?{retryAfter:retry}:{})},queued?429:503);
+        return json({error:queued?"AI is busy or temporarily unavailable. Your review is queued; retry later.":failure.code==="provider_403"||failure.code==="provider_401"?"Gemini denied access. Check your API key and free-tier project in AI Studio.":failure.code==="provider_404"?"Gemini model not found. Check GEMINI_MODEL.":"AI review could not complete. Check your Gemini API settings.",...(queued?{retryAfter:retry}:{})},queued?429:503);
       }
     }
     return json({error:"Unknown request."},400);
